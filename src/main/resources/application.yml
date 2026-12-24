@@ -1,5 +1,5 @@
 server:
-  port: 8102
+  port: ${SERVER_PORT:8108}
   servlet:
     context-path: /
 
@@ -21,9 +21,10 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
 app:
-  jwt:
-    secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
-    expiration-ms: 86400000
+  security:
+    jwt:
+      # Must be the secret the identity service signs with; there is deliberately no default.
+      secret: ${JWT_SECRET}
 
 management:
   endpoints:

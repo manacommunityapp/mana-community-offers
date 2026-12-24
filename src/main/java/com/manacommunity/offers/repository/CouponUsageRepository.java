@@ -9,11 +9,11 @@ import java.util.List;
 @Repository
 public interface CouponUsageRepository extends JpaRepository<CouponUsageEntity, String> {
 
-    List<CouponUsageEntity> findByResidentUserIdOrderByUsedAtDesc(String residentUserId);
+    List<CouponUsageEntity> findByResidentUserIdOrderByUsedAtDesc(Long residentUserId);
 
     List<CouponUsageEntity> findByCouponId(String couponId);
 
-    long countByCouponIdAndResidentUserId(String couponId, String residentUserId);
+    long countByCouponIdAndResidentUserId(String couponId, Long residentUserId);
 
     long countByCouponId(String couponId);
 }

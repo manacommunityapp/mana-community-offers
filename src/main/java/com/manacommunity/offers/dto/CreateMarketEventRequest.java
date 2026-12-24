@@ -13,8 +13,8 @@ import java.time.LocalDate;
 @Builder
 public class CreateMarketEventRequest {
 
-    @NotBlank(message = "Community ID is required")
-    private String communityId;
+    /** Left empty for the caller's own community. */
+    private Long communityId;
 
     private String communityName;
 

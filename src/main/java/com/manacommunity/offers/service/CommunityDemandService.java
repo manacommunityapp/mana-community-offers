@@ -1,5 +1,7 @@
 package com.manacommunity.offers.service;
 
+import com.manacommunity.common.exception.UnauthorizedActionException;
+import com.manacommunity.offers.security.Resident;
 import com.manacommunity.offers.domain.enums.DemandStatus;
 import com.manacommunity.offers.dto.CreateDemandRequest;
 import com.manacommunity.offers.dto.DemandResponseDto;
@@ -28,21 +30,21 @@ public class CommunityDemandService {
     private final BusinessCategoryRepository categoryRepository;
 
     @Transactional(readOnly = true)
-    public List<DemandResponseDto> getDemandsForCommunity(String communityId, String currentUserId) {
+    public List<DemandResponseDto> getDemandsForCommunity(Long communityId, Long currentUserId) {
         return demandRepository.findByCommunityIdOrderByInterestedFamiliesCountDesc(communityId).stream()
                 .map(d -> mapToDto(d, currentUserId))
                 .collect(Collectors.toList());
     }
 
     @Transactional
-    public DemandResponseDto createDemand(CreateDemandRequest req) {
+    public DemandResponseDto createDemand(Long communityId, Long userId, String userName, CreateDemandRequest req) {
         String catName = categoryRepository.findById(req.getCategoryId())
                 .map(BusinessCategoryEntity::getName)
                 .orElse("General");
 
         CommunityDemandEntity entity = CommunityDemandEntity.builder()
-                .communityId(req.getCommunityId())
-                .communityName(req.getCommunityName() != null ? req.getCommunityName() : "Mana Residency")
+                .communityId(communityId)
+                .communityName(req.getCommunityName())
                 .title(req.getTitle())
                 .categoryId(req.getCategoryId())
                 .categoryName(catName)
@@ -51,8 +53,8 @@ public class CommunityDemandService {
                 .preferredTiming(req.getPreferredTiming())
                 .interestedFamiliesCount(1)
                 .status(DemandStatus.OPEN)
-                .createdByUserId(req.getCreatedByUserId())
-                .createdByName(req.getCreatedByName())
+                .createdByUserId(userId)
+                .createdByName(userName)
                 .build();
 
         CommunityDemandEntity saved = demandRepository.save(entity);
@@ -60,19 +62,23 @@ public class CommunityDemandService {
         // Record creator's initial interest
         CommunityDemandInterestEntity interest = CommunityDemandInterestEntity.builder()
                 .demandId(saved.getId())
-                .residentUserId(req.getCreatedByUserId())
-                .residentName(req.getCreatedByName())
+                .residentUserId(userId)
+                .residentName(userName)
                 .build();
         interestRepository.save(interest);
 
         log.info("Created community demand request: {} in community {}", saved.getTitle(), saved.getCommunityId());
-        return mapToDto(saved, req.getCreatedByUserId());
+        return mapToDto(saved, userId);
     }
 
     @Transactional
-    public DemandResponseDto toggleInterest(String demandId, String residentUserId, String residentName, String flatNumber) {
+    public DemandResponseDto toggleInterest(String demandId, Resident resident) {
+        Long residentUserId = resident.userId();
         CommunityDemandEntity demand = demandRepository.findById(demandId)
                 .orElseThrow(() -> new IllegalArgumentException("Demand request not found: " + demandId));
+        if (!resident.communityId().equals(demand.getCommunityId())) {
+            throw new UnauthorizedActionException("Access denied: this request belongs to another community");
+        }
 
         Optional<CommunityDemandInterestEntity> existing = interestRepository.findByDemandIdAndResidentUserId(demandId, residentUserId);
 
@@ -83,8 +89,8 @@ public class CommunityDemandService {
             CommunityDemandInterestEntity interest = CommunityDemandInterestEntity.builder()
                     .demandId(demandId)
                     .residentUserId(residentUserId)
-                    .residentName(residentName)
-                    .flatNumber(flatNumber)
+                    .residentName(resident.name())
+                    .flatNumber(resident.unitNumber())
                     .build();
             interestRepository.save(interest);
             demand.setInterestedFamiliesCount(demand.getInterestedFamiliesCount() + 1);
@@ -94,7 +100,7 @@ public class CommunityDemandService {
         return mapToDto(updated, residentUserId);
     }
 
-    public DemandResponseDto mapToDto(CommunityDemandEntity entity, String currentUserId) {
+    public DemandResponseDto mapToDto(CommunityDemandEntity entity, Long currentUserId) {
         boolean hasExpressed = currentUserId != null &&
                 interestRepository.existsByDemandIdAndResidentUserId(entity.getId(), currentUserId);
 

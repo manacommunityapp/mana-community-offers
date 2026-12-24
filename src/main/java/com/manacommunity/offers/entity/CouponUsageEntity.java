@@ -30,8 +30,8 @@ public class CouponUsageEntity {
     @Column(nullable = false, length = 40)
     private String couponCode;
 
-    @Column(nullable = false, length = 100)
-    private String residentUserId;
+    @Column(nullable = false)
+    private Long residentUserId;
 
     @Column(length = 150)
     private String residentName;

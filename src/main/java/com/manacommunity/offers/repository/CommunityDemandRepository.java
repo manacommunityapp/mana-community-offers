@@ -10,8 +10,8 @@ import java.util.List;
 @Repository
 public interface CommunityDemandRepository extends JpaRepository<CommunityDemandEntity, String> {
 
-    List<CommunityDemandEntity> findByCommunityIdOrderByInterestedFamiliesCountDesc(String communityId);
+    List<CommunityDemandEntity> findByCommunityIdOrderByInterestedFamiliesCountDesc(Long communityId);
 
     List<CommunityDemandEntity> findByCommunityIdAndStatusOrderByInterestedFamiliesCountDesc(
-            String communityId, DemandStatus status);
+            Long communityId, DemandStatus status);
 }

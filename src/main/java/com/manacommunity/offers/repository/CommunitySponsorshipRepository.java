@@ -9,7 +9,7 @@ import java.util.List;
 @Repository
 public interface CommunitySponsorshipRepository extends JpaRepository<CommunitySponsorshipEntity, String> {
 
-    List<CommunitySponsorshipEntity> findByCommunityIdAndActiveTrue(String communityId);
+    List<CommunitySponsorshipEntity> findByCommunityIdAndActiveTrue(Long communityId);
 
     List<CommunitySponsorshipEntity> findByBusinessId(String businessId);
 }

@@ -1,5 +1,8 @@
 package com.manacommunity.offers.service;
 
+import com.manacommunity.common.exception.UnauthorizedActionException;
+import com.manacommunity.offers.security.CommerceAccess;
+import com.manacommunity.offers.security.Resident;
 import com.manacommunity.offers.domain.enums.ClaimStatus;
 import com.manacommunity.offers.domain.enums.OfferStatus;
 import com.manacommunity.offers.dto.*;
@@ -40,39 +43,39 @@ public class CommunityOfferService {
     private final SecureRandom random = new SecureRandom();
 
     @Transactional(readOnly = true)
-    public List<OfferResponseDto> getOffersForCommunity(String communityId) {
+    public List<OfferResponseDto> getOffersForCommunity(Long communityId) {
         LocalDate today = LocalDate.now();
-        return offerRepository.findActiveOffersForCommunity(communityId, today).stream()
+        return offerRepository.findActiveOffersForCommunity(String.valueOf(communityId), today).stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<OfferResponseDto> searchOffers(String communityId, String query) {
+    public List<OfferResponseDto> searchOffers(Long communityId, String query) {
         LocalDate today = LocalDate.now();
-        return offerRepository.searchOffersForCommunity(communityId, today, query).stream()
+        return offerRepository.searchOffersForCommunity(String.valueOf(communityId), today, query).stream()
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<OfferResponseDto> getOffersByCategory(String categoryId) {
+    public List<OfferResponseDto> getOffersByCategory(Long communityId, String categoryId) {
         return offerRepository.findByCategoryIdAndStatus(categoryId, OfferStatus.PUBLISHED).stream()
+                .filter(o -> CommerceAccess.reaches(o, communityId))
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public OfferResponseDto getOfferById(String id) {
         CommunityOfferEntity entity = offerRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Offer not found: " + id));
-        entity.setViewCount((entity.getViewCount() != null ? entity.getViewCount() : 0) + 1);
-        offerRepository.save(entity);
+        offerRepository.addView(id);
         return mapToDto(entity);
     }
 
     @Transactional
-    public OfferResponseDto createOffer(CreateOfferRequest req) {
+    public OfferResponseDto createOffer(List<Long> targetCommunityIds, CreateOfferRequest req) {
         BusinessEntity business = businessRepository.findById(req.getBusinessId())
                 .orElseThrow(() -> new IllegalArgumentException("Business not found: " + req.getBusinessId()));
 
@@ -80,9 +83,8 @@ public class CommunityOfferService {
                 .map(BusinessCategoryEntity::getName)
                 .orElse("General");
 
-        String targetCommIds = req.getTargetCommunityIds() != null
-                ? String.join(",", req.getTargetCommunityIds())
-                : "";
+        String targetCommIds = targetCommunityIds == null ? null
+                : targetCommunityIds.stream().map(String::valueOf).collect(Collectors.joining(","));
         String targetCommNames = req.getTargetCommunityNames() != null
                 ? String.join(", ", req.getTargetCommunityNames())
                 : "";
@@ -144,11 +146,14 @@ public class CommunityOfferService {
     }
 
     @Transactional
-    public ClaimResponseDto claimOffer(ClaimOfferRequest req) {
+    public ClaimResponseDto claimOffer(Resident resident, ClaimOfferRequest req) {
         // Concurrency-safe pessimistic lock
         CommunityOfferEntity offer = offerRepository.findByIdWithPessimisticLock(req.getOfferId())
                 .orElseThrow(() -> new IllegalArgumentException("Offer not found: " + req.getOfferId()));
 
+        if (!CommerceAccess.reaches(offer, resident.communityId())) {
+            throw new UnauthorizedActionException("Access denied: this offer is not available in your community");
+        }
         if (offer.getStatus() != OfferStatus.PUBLISHED) {
             throw new IllegalStateException("Offer is not currently active for claiming");
         }
@@ -163,30 +168,30 @@ public class CommunityOfferService {
 
         // Usage limit: Check per-user limit
         int userLimit = offer.getMaxClaimsPerUser() != null ? offer.getMaxClaimsPerUser() : 1;
-        long currentClaims = claimRepository.countByOfferIdAndResidentUserId(offer.getId(), req.getResidentUserId());
+        long currentClaims = claimRepository.countByOfferIdAndResidentUserId(offer.getId(), resident.userId());
         if (currentClaims >= userLimit) {
             throw new IllegalStateException("You have reached the maximum allowed claims (" + userLimit + ") for this offer");
         }
 
         // Check if resident already has an active voucher for this offer
-        if (claimRepository.existsByOfferIdAndResidentUserIdAndStatus(offer.getId(), req.getResidentUserId(), ClaimStatus.ACTIVE)) {
+        if (claimRepository.existsByOfferIdAndResidentUserIdAndStatus(offer.getId(), resident.userId(), ClaimStatus.ACTIVE)) {
             throw new IllegalStateException("You already have an active voucher for this offer");
         }
 
         // Generate unique code & 4-digit backup PIN
         String redemptionCode = generateRedemptionCode();
         String counterPin = String.format("%04d", random.nextInt(10000));
-        String qrPayload = String.format("MANADEAL:%s:%s:%s:%s", offer.getId(), req.getResidentUserId(), redemptionCode, counterPin);
+        String qrPayload = String.format("MANADEAL:%s:%s:%s:%s", offer.getId(), resident.userId(), redemptionCode, counterPin);
 
         BusinessEntity business = businessRepository.findById(offer.getBusinessId()).orElse(null);
 
         OfferClaimEntity claim = OfferClaimEntity.builder()
                 .offerId(offer.getId())
                 .businessId(offer.getBusinessId())
-                .communityId(req.getCommunityId())
-                .residentUserId(req.getResidentUserId())
-                .residentName(req.getResidentName())
-                .unitNumber(req.getUnitNumber())
+                .communityId(resident.communityId())
+                .residentUserId(resident.userId())
+                .residentName(resident.name())
+                .unitNumber(resident.unitNumber())
                 .redemptionCode(redemptionCode)
                 .counterPin(counterPin)
                 .qrPayload(qrPayload)
@@ -200,7 +205,7 @@ public class CommunityOfferService {
         offer.setClaimedCount((offer.getClaimedCount() != null ? offer.getClaimedCount() : 0) + 1);
         offerRepository.save(offer);
 
-        log.info("Resident {} claimed offer {} with code {}", req.getResidentUserId(), offer.getTitle(), redemptionCode);
+        log.info("Resident {} claimed offer {} with code {}", resident.userId(), offer.getTitle(), redemptionCode);
 
         return ClaimResponseDto.builder()
                 .id(savedClaim.getId())
@@ -215,10 +220,10 @@ public class CommunityOfferService {
                 .businessLogoUrl(offer.getBusinessLogoUrl())
                 .businessAddress(business != null ? business.getAddress() : "")
                 .businessPhone(business != null ? business.getPhone() : "")
-                .communityId(req.getCommunityId())
-                .residentUserId(req.getResidentUserId())
-                .residentName(req.getResidentName())
-                .unitNumber(req.getUnitNumber())
+                .communityId(resident.communityId())
+                .residentUserId(resident.userId())
+                .residentName(resident.name())
+                .unitNumber(resident.unitNumber())
                 .redemptionCode(savedClaim.getRedemptionCode())
                 .counterPin(savedClaim.getCounterPin())
                 .qrPayload(savedClaim.getQrPayload())
@@ -282,13 +287,8 @@ public class CommunityOfferService {
 
     @Transactional
     public ClaimResponseDto redeemOffer(RedeemOfferRequest req) {
-        String code = req.getRedemptionCode();
-        if (code == null || code.isBlank()) {
-            code = extractRedemptionCode(req.getQrPayload());
-        }
-
-        final String cleanCode = code.trim().toUpperCase();
-        OfferClaimEntity claim = claimRepository.findByRedemptionCode(cleanCode)
+        final String cleanCode = redemptionCodeOf(req);
+        OfferClaimEntity claim = claimRepository.findByRedemptionCodeForUpdate(cleanCode)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid redemption voucher code: " + cleanCode));
 
         if (claim.getStatus() == ClaimStatus.REDEEMED) {
@@ -370,7 +370,7 @@ public class CommunityOfferService {
     }
 
     @Transactional(readOnly = true)
-    public List<ClaimResponseDto> getResidentClaims(String residentUserId) {
+    public List<ClaimResponseDto> getResidentClaims(Long residentUserId) {
         return claimRepository.findByResidentUserIdOrderByClaimedAtDesc(residentUserId).stream()
                 .map(c -> {
                     CommunityOfferEntity offer = offerRepository.findById(c.getOfferId()).orElse(null);
@@ -482,7 +482,7 @@ public class CommunityOfferService {
     }
 
     @Transactional
-    public OfferResponseDto updateOfferStatus(String offerId, OfferStatus status, String adminUserId, String rejectionReason) {
+    public OfferResponseDto updateOfferStatus(String offerId, OfferStatus status, Long adminUserId, String rejectionReason) {
         CommunityOfferEntity offer = offerRepository.findById(offerId)
                 .orElseThrow(() -> new IllegalArgumentException("Offer not found: " + offerId));
         offer.setStatus(status);
@@ -493,7 +493,13 @@ public class CommunityOfferService {
         return mapToDto(updated);
     }
 
-    private String extractRedemptionCode(String input) {
+    /** The voucher code of a redemption request, whether typed in or scanned. */
+    public String redemptionCodeOf(RedeemOfferRequest req) {
+        return extractRedemptionCode(req.getRedemptionCode() != null && !req.getRedemptionCode().isBlank()
+                ? req.getRedemptionCode() : req.getQrPayload());
+    }
+
+    public String extractRedemptionCode(String input) {
         if (input == null || input.isBlank()) {
             throw new IllegalArgumentException("Redemption code or QR payload cannot be blank");
         }
@@ -516,9 +522,8 @@ public class CommunityOfferService {
     }
 
     public OfferResponseDto mapToDto(CommunityOfferEntity entity) {
-        List<String> commIds = entity.getTargetCommunityIds() != null && !entity.getTargetCommunityIds().isBlank()
-                ? Arrays.asList(entity.getTargetCommunityIds().split(","))
-                : Collections.emptyList();
+        List<Long> targets = CommerceAccess.targetsOf(entity);
+        List<Long> commIds = targets != null ? targets : Collections.emptyList();
 
         List<String> commNames = entity.getTargetCommunityNames() != null && !entity.getTargetCommunityNames().isBlank()
                 ? Arrays.asList(entity.getTargetCommunityNames().split(",\\s*"))

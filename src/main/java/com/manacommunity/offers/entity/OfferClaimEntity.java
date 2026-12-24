@@ -32,11 +32,11 @@ public class OfferClaimEntity {
     @Column(nullable = false, length = 100)
     private String businessId;
 
-    @Column(nullable = false, length = 100)
-    private String communityId;
+    @Column(nullable = false)
+    private Long communityId;
 
-    @Column(nullable = false, length = 100)
-    private String residentUserId;
+    @Column(nullable = false)
+    private Long residentUserId;
 
     @Column(length = 150)
     private String residentName;

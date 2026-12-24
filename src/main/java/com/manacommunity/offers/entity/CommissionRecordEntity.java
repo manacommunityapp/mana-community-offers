@@ -43,8 +43,7 @@ public class CommissionRecordEntity {
     @Column(length = 40)
     private String redemptionCode;
 
-    @Column(length = 100)
-    private String residentUserId;
+    private Long residentUserId;
 
     private Double billAmount; // Gross amount billed
 

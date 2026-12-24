@@ -22,7 +22,7 @@ public class QrVerificationResponse {
     private String offerTitle;
     private String businessId;
     private String businessName;
-    private String residentUserId;
+    private Long residentUserId;
     private String residentName;
     private String unitNumber;
     private DealType dealType;

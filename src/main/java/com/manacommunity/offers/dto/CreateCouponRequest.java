@@ -24,7 +24,7 @@ public class CreateCouponRequest {
 
     private String businessId;
 
-    private String communityId;
+    private Long communityId;
 
     @NotNull(message = "Discount type is required")
     private CouponDiscountType discountType;
@@ -43,6 +43,4 @@ public class CreateCouponRequest {
     private Integer usageLimitTotal;
 
     private Integer usageLimitPerUser;
-
-    private String createdByUserId;
 }

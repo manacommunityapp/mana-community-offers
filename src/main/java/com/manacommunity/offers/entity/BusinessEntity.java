@@ -115,16 +115,14 @@ public class BusinessEntity {
     @Builder.Default
     private Double commissionRatePct = 5.0;
 
-    @Column(length = 100)
-    private String verifiedByUserId;
+    private Long verifiedByUserId;
 
     private LocalDateTime verifiedAt;
 
     @Column(length = 255)
     private String rejectionReason;
 
-    @Column(length = 100)
-    private String ownerUserId;
+    private Long ownerUserId;
 
     @Builder.Default
     private Boolean active = true;

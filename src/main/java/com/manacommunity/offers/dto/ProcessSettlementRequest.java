@@ -13,6 +13,5 @@ public class ProcessSettlementRequest {
     @NotBlank(message = "Payout UTR / Reference is required")
     private String payoutReference;
 
-    private String adminUserId;
     private String notes;
 }

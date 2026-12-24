@@ -15,7 +15,7 @@ import java.util.List;
 public class MarketEventResponseDto {
 
     private String id;
-    private String communityId;
+    private Long communityId;
     private String communityName;
     private String title;
     private String theme;

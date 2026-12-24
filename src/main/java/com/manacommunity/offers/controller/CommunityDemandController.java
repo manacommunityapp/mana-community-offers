@@ -1,5 +1,9 @@
 package com.manacommunity.offers.controller;
 
+import com.manacommunity.common.security.TenantAccessGuard;
+import com.manacommunity.common.user.security.UserPrincipal;
+import com.manacommunity.offers.security.Resident;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.manacommunity.offers.dto.CreateDemandRequest;
 import com.manacommunity.offers.dto.DemandResponseDto;
 import com.manacommunity.offers.service.CommunityDemandService;
@@ -21,22 +25,26 @@ public class CommunityDemandController {
 
     @GetMapping
     public ResponseEntity<List<DemandResponseDto>> getDemands(
-            @RequestParam(defaultValue = "comm-mana-residency") String communityId,
-            @RequestParam(required = false) String userId) {
-        return ResponseEntity.ok(demandService.getDemandsForCommunity(communityId, userId));
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Long communityId) {
+        return ResponseEntity.ok(demandService.getDemandsForCommunity(
+                TenantAccessGuard.resolveCommunityId(principal, communityId), TenantAccessGuard.userId(principal)));
     }
 
     @PostMapping
-    public ResponseEntity<DemandResponseDto> createDemand(@Valid @RequestBody CreateDemandRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(demandService.createDemand(req));
+    public ResponseEntity<DemandResponseDto> createDemand(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody CreateDemandRequest req) {
+        Resident resident = Resident.of(principal);
+        if (req.getCommunityId() != null) TenantAccessGuard.assertMember(principal, req.getCommunityId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                demandService.createDemand(resident.communityId(), resident.userId(), resident.name(), req));
     }
 
     @PostMapping("/{id}/interest")
     public ResponseEntity<DemandResponseDto> toggleInterest(
-            @PathVariable String id,
-            @RequestParam String residentUserId,
-            @RequestParam(required = false) String residentName,
-            @RequestParam(required = false) String flatNumber) {
-        return ResponseEntity.ok(demandService.toggleInterest(id, residentUserId, residentName, flatNumber));
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String id) {
+        return ResponseEntity.ok(demandService.toggleInterest(id, Resident.of(principal)));
     }
 }

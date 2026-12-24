@@ -22,8 +22,8 @@ public class CommunityDemandEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
-    @Column(nullable = false, length = 100)
-    private String communityId;
+    @Column(nullable = false)
+    private Long communityId;
 
     @Column(length = 150)
     private String communityName;
@@ -53,8 +53,7 @@ public class CommunityDemandEntity {
     @Builder.Default
     private DemandStatus status = DemandStatus.OPEN;
 
-    @Column(length = 100)
-    private String createdByUserId;
+    private Long createdByUserId;
 
     @Column(length = 100)
     private String createdByName;

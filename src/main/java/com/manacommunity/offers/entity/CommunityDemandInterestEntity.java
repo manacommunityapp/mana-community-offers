@@ -26,8 +26,8 @@ public class CommunityDemandInterestEntity {
     @Column(nullable = false, length = 100)
     private String demandId;
 
-    @Column(nullable = false, length = 100)
-    private String residentUserId;
+    @Column(nullable = false)
+    private Long residentUserId;
 
     @Column(length = 100)
     private String residentName;

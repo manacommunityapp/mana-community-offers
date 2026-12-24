@@ -27,8 +27,8 @@ public class CommunityBusinessEntity {
     @Column(nullable = false, length = 100)
     private String businessId;
 
-    @Column(nullable = false, length = 100)
-    private String communityId;
+    @Column(nullable = false)
+    private Long communityId;
 
     @Column(length = 150)
     private String communityName;
@@ -37,8 +37,7 @@ public class CommunityBusinessEntity {
     @Builder.Default
     private BusinessVerificationStatus status = BusinessVerificationStatus.PENDING;
 
-    @Column(length = 100)
-    private String approvedByUserId;
+    private Long approvedByUserId;
 
     private LocalDateTime approvedAt;
 

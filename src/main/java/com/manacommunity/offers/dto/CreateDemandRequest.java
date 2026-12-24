@@ -10,8 +10,8 @@ import lombok.*;
 @Builder
 public class CreateDemandRequest {
 
-    @NotBlank(message = "Community ID is required")
-    private String communityId;
+    /** Left empty for the caller's own community. */
+    private Long communityId;
 
     private String communityName;
 
@@ -24,6 +24,4 @@ public class CreateDemandRequest {
     private String description;
     private String expectedFrequency;
     private String preferredTiming;
-    private String createdByUserId;
-    private String createdByName;
 }
