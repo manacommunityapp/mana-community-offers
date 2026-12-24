@@ -43,8 +43,7 @@ public class CouponEntity {
     @Column(length = 150)
     private String businessName;
 
-    @Column(length = 100)
-    private String communityId; // null or "ALL" for all communities
+    private Long communityId; // null for all communities
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -78,8 +77,7 @@ public class CouponEntity {
     @Builder.Default
     private Boolean active = true;
 
-    @Column(length = 100)
-    private String createdByUserId;
+    private Long createdByUserId;
 
     @CreatedDate
     @Column(updatable = false)

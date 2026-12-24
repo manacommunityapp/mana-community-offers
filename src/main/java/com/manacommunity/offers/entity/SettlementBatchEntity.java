@@ -70,8 +70,7 @@ public class SettlementBatchEntity {
 
     private LocalDateTime settledAt;
 
-    @Column(length = 100)
-    private String settledByUserId;
+    private Long settledByUserId;
 
     @Column(length = 500)
     private String notes;

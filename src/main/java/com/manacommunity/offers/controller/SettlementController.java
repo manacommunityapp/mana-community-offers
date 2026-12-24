@@ -1,5 +1,9 @@
 package com.manacommunity.offers.controller;
 
+import com.manacommunity.common.security.TenantAccessGuard;
+import com.manacommunity.common.user.security.UserPrincipal;
+import com.manacommunity.offers.security.CommerceAccess;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.manacommunity.offers.dto.*;
 import com.manacommunity.offers.service.CommissionSettlementService;
 import jakarta.validation.Valid;
@@ -17,42 +21,62 @@ import java.util.List;
 public class SettlementController {
 
     private final CommissionSettlementService settlementService;
+    private final CommerceAccess access;
 
     @PostMapping("/generate")
-    public ResponseEntity<List<SettlementBatchDto>> generateSettlements(@RequestBody(required = false) GenerateSettlementRequest req) {
+    public ResponseEntity<List<SettlementBatchDto>> generateSettlements(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody(required = false) GenerateSettlementRequest req) {
+        TenantAccessGuard.assertSuperAdmin(principal);
         GenerateSettlementRequest request = req != null ? req : GenerateSettlementRequest.builder().build();
         return ResponseEntity.status(HttpStatus.CREATED).body(settlementService.generateSettlements(request));
     }
 
     @PostMapping("/{id}/process")
     public ResponseEntity<SettlementBatchDto> processSettlement(
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable String id,
             @Valid @RequestBody ProcessSettlementRequest req) {
-        return ResponseEntity.ok(settlementService.processSettlement(id, req));
+        TenantAccessGuard.assertSuperAdmin(principal);
+        return ResponseEntity.ok(settlementService.processSettlement(id, TenantAccessGuard.userId(principal), req));
     }
 
     @GetMapping
-    public ResponseEntity<List<SettlementBatchDto>> getAllSettlements() {
+    public ResponseEntity<List<SettlementBatchDto>> getAllSettlements(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        TenantAccessGuard.assertSuperAdmin(principal);
         return ResponseEntity.ok(settlementService.getAllSettlements());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<SettlementBatchDto> getSettlementById(@PathVariable String id) {
-        return ResponseEntity.ok(settlementService.getSettlementById(id));
+    public ResponseEntity<SettlementBatchDto> getSettlementById(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String id) {
+        SettlementBatchDto settlement = settlementService.getSettlementById(id);
+        access.assertRunsBusiness(principal, settlement.getBusinessId());
+        return ResponseEntity.ok(settlement);
     }
 
     @GetMapping("/business/{businessId}")
-    public ResponseEntity<List<SettlementBatchDto>> getSettlementsForBusiness(@PathVariable String businessId) {
+    public ResponseEntity<List<SettlementBatchDto>> getSettlementsForBusiness(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String businessId) {
+        access.assertRunsBusiness(principal, businessId);
         return ResponseEntity.ok(settlementService.getSettlementsForBusiness(businessId));
     }
 
     @GetMapping("/commissions")
-    public ResponseEntity<List<CommissionRecordDto>> getAllCommissions() {
+    public ResponseEntity<List<CommissionRecordDto>> getAllCommissions(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        TenantAccessGuard.assertSuperAdmin(principal);
         return ResponseEntity.ok(settlementService.getAllCommissions());
     }
 
     @GetMapping("/commissions/business/{businessId}")
-    public ResponseEntity<List<CommissionRecordDto>> getCommissionsForBusiness(@PathVariable String businessId) {
+    public ResponseEntity<List<CommissionRecordDto>> getCommissionsForBusiness(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String businessId) {
+        access.assertRunsBusiness(principal, businessId);
         return ResponseEntity.ok(settlementService.getCommissionsForBusiness(businessId));
     }
 }

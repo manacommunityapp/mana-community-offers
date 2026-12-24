@@ -12,7 +12,7 @@ public interface CommunityDemandInterestRepository extends JpaRepository<Communi
 
     List<CommunityDemandInterestEntity> findByDemandId(String demandId);
 
-    Optional<CommunityDemandInterestEntity> findByDemandIdAndResidentUserId(String demandId, String residentUserId);
+    Optional<CommunityDemandInterestEntity> findByDemandIdAndResidentUserId(String demandId, Long residentUserId);
 
-    boolean existsByDemandIdAndResidentUserId(String demandId, String residentUserId);
+    boolean existsByDemandIdAndResidentUserId(String demandId, Long residentUserId);
 }

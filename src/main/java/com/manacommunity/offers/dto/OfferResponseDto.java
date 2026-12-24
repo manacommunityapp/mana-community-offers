@@ -32,7 +32,7 @@ public class OfferResponseDto {
     private String savingsSummary;
     private String termsAndConditions;
     private String eligibilityNote;
-    private List<String> targetCommunityIds;
+    private List<Long> targetCommunityIds;
     private List<String> targetCommunityNames;
     private Integer estimatedAudience;
     private LocalDate validFrom;

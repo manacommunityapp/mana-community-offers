@@ -17,9 +17,6 @@ public class ValidateCouponRequest {
     @NotNull(message = "Order/bill amount is required")
     private Double orderAmount;
 
-    @NotBlank(message = "Resident user ID is required")
-    private String residentUserId;
-
     private String businessId;
 
     private String claimId;

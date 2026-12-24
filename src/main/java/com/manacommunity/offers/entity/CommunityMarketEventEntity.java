@@ -24,8 +24,8 @@ public class CommunityMarketEventEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
-    @Column(nullable = false, length = 100)
-    private String communityId;
+    @Column(nullable = false)
+    private Long communityId;
 
     @Column(nullable = false, length = 150)
     private String communityName;

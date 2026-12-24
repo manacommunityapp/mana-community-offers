@@ -13,3 +13,8 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.H2Dialect
+
+app:
+  security:
+    jwt:
+      secret: test-only-secret-key-that-is-at-least-32-chars-long

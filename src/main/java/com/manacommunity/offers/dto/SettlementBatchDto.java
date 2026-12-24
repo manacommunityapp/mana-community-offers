@@ -29,7 +29,7 @@ public class SettlementBatchDto {
     private SettlementStatus status;
     private String payoutReference;
     private LocalDateTime settledAt;
-    private String settledByUserId;
+    private Long settledByUserId;
     private String notes;
     private LocalDateTime createdAt;
 }

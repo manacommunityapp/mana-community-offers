@@ -4,6 +4,7 @@ import com.manacommunity.offers.domain.enums.*;
 import com.manacommunity.offers.dto.*;
 import com.manacommunity.offers.entity.*;
 import com.manacommunity.offers.repository.*;
+import com.manacommunity.offers.security.Resident;
 import com.manacommunity.offers.service.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +21,11 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 @ActiveProfiles("test")
 public class OffersWorkflowTest {
+
+    private static final Long COMMUNITY = 12L;
+    private static final Long OWNER = 501L;
+    private static final Long ADMIN = 502L;
+    private static final Resident RESIDENT = new Resident(503L, COMMUNITY, "Sandeep Patil", "B-402");
 
     @Autowired
     private BusinessService businessService;
@@ -83,10 +89,9 @@ public class OffersWorkflowTest {
                 .address("Shop 10, Mana Residency Arcade")
                 .city("Hyderabad")
                 .phone("+91 99887 76655")
-                .ownerUserId("user-owner-1")
                 .build();
 
-        BusinessResponseDto bizDto = businessService.registerBusiness(regReq);
+        BusinessResponseDto bizDto = businessService.registerBusiness(OWNER, regReq);
         assertNotNull(bizDto.getId());
         assertEquals(BusinessVerificationStatus.PENDING, bizDto.getVerificationStatus());
 
@@ -111,10 +116,9 @@ public class OffersWorkflowTest {
                 .status(BusinessVerificationStatus.VERIFIED)
                 .partnershipTier(PartnershipTier.GOLD_PARTNER)
                 .commissionRatePct(4.5)
-                .adminUserId("admin-super-1")
                 .build();
 
-        BusinessResponseDto verifiedBiz = businessService.verifyMerchant(bizDto.getId(), verifyReq);
+        BusinessResponseDto verifiedBiz = businessService.verifyMerchant(bizDto.getId(), ADMIN, verifyReq);
         assertEquals(BusinessVerificationStatus.VERIFIED, verifiedBiz.getVerificationStatus());
         assertEquals(PartnershipTier.GOLD_PARTNER, verifiedBiz.getPartnershipTier());
         assertEquals(4.5, verifiedBiz.getCommissionRatePct());
@@ -125,7 +129,6 @@ public class OffersWorkflowTest {
                 .title("25% Off Artisan Brunch")
                 .description("25% discount on bills above ₹400, max discount ₹150")
                 .businessId(bizDto.getId())
-                .communityId("comm-mana-residency")
                 .discountType(CouponDiscountType.PERCENTAGE)
                 .discountValue(25.0)
                 .minOrderAmount(400.0)
@@ -134,10 +137,9 @@ public class OffersWorkflowTest {
                 .usageLimitPerUser(1)
                 .validFrom(LocalDate.now())
                 .validUntil(LocalDate.now().plusDays(30))
-                .createdByUserId("user-owner-1")
                 .build();
 
-        CouponDto coupon = couponService.createCoupon(couponReq);
+        CouponDto coupon = couponService.createCoupon(OWNER, COMMUNITY, couponReq);
         assertEquals("ARTISAN25", coupon.getCode());
         assertEquals(CouponStatus.ACTIVE, coupon.getStatus());
 
@@ -145,9 +147,8 @@ public class OffersWorkflowTest {
         ValidateCouponRequest invalidMinOrderReq = ValidateCouponRequest.builder()
                 .code("ARTISAN25")
                 .orderAmount(300.0)
-                .residentUserId("user-resident-1")
                 .build();
-        CouponValidationResponse belowMinResp = couponService.validateCoupon(invalidMinOrderReq);
+        CouponValidationResponse belowMinResp = couponService.validateCoupon(RESIDENT.userId(), COMMUNITY, invalidMinOrderReq);
         assertFalse(belowMinResp.isValid());
         assertTrue(belowMinResp.getMessage().contains("Minimum order"));
 
@@ -155,20 +156,19 @@ public class OffersWorkflowTest {
         ValidateCouponRequest validOrderReq = ValidateCouponRequest.builder()
                 .code("ARTISAN25")
                 .orderAmount(800.0)
-                .residentUserId("user-resident-1")
                 .build();
-        CouponValidationResponse validResp = couponService.validateCoupon(validOrderReq);
+        CouponValidationResponse validResp = couponService.validateCoupon(RESIDENT.userId(), COMMUNITY, validOrderReq);
         assertTrue(validResp.isValid());
         // 25% of 800 = 200, but capped at max discount 150
         assertEquals(150.0, validResp.getCalculatedDiscount());
         assertEquals(650.0, validResp.getFinalPayableAmount());
 
         // Apply coupon
-        CouponValidationResponse appliedResp = couponService.applyCoupon(validOrderReq);
+        CouponValidationResponse appliedResp = couponService.applyCoupon(RESIDENT.userId(), COMMUNITY, validOrderReq);
         assertTrue(appliedResp.isValid());
 
         // Attempting to apply again with same resident should fail due to per-user limit
-        assertThrows(IllegalStateException.class, () -> couponService.applyCoupon(validOrderReq));
+        assertThrows(IllegalStateException.class, () -> couponService.applyCoupon(RESIDENT.userId(), COMMUNITY, validOrderReq));
 
         // 3. Community Offer Creation & Per-User Claim Limit
         CreateOfferRequest offerReq = CreateOfferRequest.builder()
@@ -184,7 +184,7 @@ public class OffersWorkflowTest {
                 .validUntil(LocalDate.now().plusDays(15))
                 .build();
 
-        OfferResponseDto offerDto = offerService.createOffer(offerReq);
+        OfferResponseDto offerDto = offerService.createOffer(List.of(COMMUNITY), offerReq);
         assertNotNull(offerDto.getId());
         assertEquals(40.0, offerDto.getDiscountPercentage());
         assertEquals(1, offerDto.getMaxClaimsPerUser());
@@ -192,13 +192,9 @@ public class OffersWorkflowTest {
         // Resident claims offer
         ClaimOfferRequest claimReq = ClaimOfferRequest.builder()
                 .offerId(offerDto.getId())
-                .communityId("comm-mana-residency")
-                .residentUserId("user-resident-1")
-                .residentName("Sandeep Patil")
-                .unitNumber("B-402")
                 .build();
 
-        ClaimResponseDto claim = offerService.claimOffer(claimReq);
+        ClaimResponseDto claim = offerService.claimOffer(RESIDENT, claimReq);
         assertNotNull(claim.getRedemptionCode());
         assertNotNull(claim.getCounterPin());
         assertNotNull(claim.getQrPayload());
@@ -206,7 +202,7 @@ public class OffersWorkflowTest {
         assertTrue(claim.getQrPayload().startsWith("MANADEAL:"));
 
         // Second claim by same resident must be rejected due to maxClaimsPerUser = 1
-        assertThrows(IllegalStateException.class, () -> offerService.claimOffer(claimReq));
+        assertThrows(IllegalStateException.class, () -> offerService.claimOffer(RESIDENT, claimReq));
 
         // 4. QR Verification & Idempotent Redemption
         QrVerificationResponse qrVerification = offerService.verifyQr(claim.getQrPayload());
@@ -252,7 +248,6 @@ public class OffersWorkflowTest {
         // 6. Settlement Batch Generation & Bank Payout
         GenerateSettlementRequest settleGenReq = GenerateSettlementRequest.builder()
                 .businessId(bizDto.getId())
-                .adminUserId("admin-finance-1")
                 .notes("October Bi-weekly Cycle")
                 .build();
 
@@ -269,11 +264,10 @@ public class OffersWorkflowTest {
         // Process payout with Bank UTR reference
         ProcessSettlementRequest processReq = ProcessSettlementRequest.builder()
                 .payoutReference("UTR-HDFC-991283741029")
-                .adminUserId("admin-finance-1")
                 .notes("NEFT Transfer Confirmed")
                 .build();
 
-        SettlementBatchDto settledBatch = settlementService.processSettlement(batch.getId(), processReq);
+        SettlementBatchDto settledBatch = settlementService.processSettlement(batch.getId(), ADMIN, processReq);
         assertEquals(SettlementStatus.SETTLED, settledBatch.getStatus());
         assertEquals("UTR-HDFC-991283741029", settledBatch.getPayoutReference());
         assertNotNull(settledBatch.getSettledAt());
@@ -287,7 +281,7 @@ public class OffersWorkflowTest {
         assertEquals(600.0, campAnalytics.getTotalSalesGmv());
 
         // Platform commerce analytics
-        CommerceAnalyticsDto platformStats = analyticsService.getCommunityCommerceAnalytics("comm-mana-residency");
+        CommerceAnalyticsDto platformStats = analyticsService.getCommunityCommerceAnalytics(COMMUNITY);
         assertTrue(platformStats.getTotalClaims() >= 1);
         assertTrue(platformStats.getTotalRedemptions() >= 1);
         assertTrue(platformStats.getTotalCommissionsEarned() >= 27.0);

@@ -11,5 +11,5 @@ public interface BusinessReviewRepository extends JpaRepository<BusinessReviewEn
 
     List<BusinessReviewEntity> findByBusinessIdOrderByCreatedAtDesc(String businessId);
 
-    List<BusinessReviewEntity> findByResidentUserId(String residentUserId);
+    List<BusinessReviewEntity> findByResidentUserId(Long residentUserId);
 }

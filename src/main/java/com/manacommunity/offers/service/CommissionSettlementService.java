@@ -146,7 +146,7 @@ public class CommissionSettlementService {
     }
 
     @Transactional
-    public SettlementBatchDto processSettlement(String settlementId, ProcessSettlementRequest req) {
+    public SettlementBatchDto processSettlement(String settlementId, Long adminUserId, ProcessSettlementRequest req) {
         SettlementBatchEntity batch = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new IllegalArgumentException("Settlement batch not found: " + settlementId));
 
@@ -157,7 +157,7 @@ public class CommissionSettlementService {
         batch.setStatus(SettlementStatus.SETTLED);
         batch.setPayoutReference(req.getPayoutReference());
         batch.setSettledAt(LocalDateTime.now());
-        batch.setSettledByUserId(req.getAdminUserId() != null ? req.getAdminUserId() : "admin");
+        batch.setSettledByUserId(adminUserId);
         if (req.getNotes() != null) {
             batch.setNotes(batch.getNotes() != null ? batch.getNotes() + " | " + req.getNotes() : req.getNotes());
         }

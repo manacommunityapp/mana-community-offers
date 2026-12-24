@@ -18,12 +18,6 @@ public class SubmitBusinessReviewRequest {
 
     private String offerId;
 
-    @NotBlank(message = "Resident user ID is required")
-    private String residentUserId;
-
-    private String residentName;
-    private String unitNumber;
-
     @NotNull(message = "Rating is required")
     @Min(1)
     @Max(5)

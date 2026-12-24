@@ -31,7 +31,7 @@ public class MarketEventService {
     private final SecureRandom random = new SecureRandom();
 
     @Transactional(readOnly = true)
-    public List<MarketEventResponseDto> getUpcomingEvents(String communityId) {
+    public List<MarketEventResponseDto> getUpcomingEvents(Long communityId) {
         LocalDate today = LocalDate.now();
         return eventRepository.findByCommunityIdAndEventDateGreaterThanEqualOrderByEventDateAsc(communityId, today).stream()
                 .map(this::mapEventToDto)
@@ -46,10 +46,10 @@ public class MarketEventService {
     }
 
     @Transactional
-    public MarketEventResponseDto createMarketEvent(CreateMarketEventRequest req) {
+    public MarketEventResponseDto createMarketEvent(Long communityId, CreateMarketEventRequest req) {
         CommunityMarketEventEntity entity = CommunityMarketEventEntity.builder()
-                .communityId(req.getCommunityId())
-                .communityName(req.getCommunityName() != null ? req.getCommunityName() : "Mana Residency")
+                .communityId(communityId)
+                .communityName(req.getCommunityName() != null ? req.getCommunityName() : "Community " + communityId)
                 .title(req.getTitle())
                 .theme(req.getTheme())
                 .description(req.getDescription())
@@ -136,6 +136,9 @@ public class MarketEventService {
         BusinessEntity business = businessRepository.findById(businessId)
                 .orElseThrow(() -> new IllegalArgumentException("Business not found: " + businessId));
 
+        if (Boolean.TRUE.equals(booth.getIsOccupied())) {
+            throw new IllegalStateException("Booth " + booth.getBoothNumber() + " is already taken");
+        }
         booth.setIsOccupied(true);
         booth.setAssignedBusinessId(business.getId());
         booth.setAssignedBusinessName(business.getName());

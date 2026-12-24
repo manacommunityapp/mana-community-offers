@@ -36,7 +36,7 @@ public class BusinessResponseDto {
     private Integer reviewCount;
     private Integer activeDealsCount;
     private Integer totalRedemptions;
-    private String ownerUserId;
+    private Long ownerUserId;
     private String gstin;
     private String businessRegistrationNumber;
     private String kycDocumentUrl;
@@ -45,7 +45,7 @@ public class BusinessResponseDto {
     private String bankAccountHolder;
     private String bankName;
     private Double commissionRatePct;
-    private String verifiedByUserId;
+    private Long verifiedByUserId;
     private LocalDateTime verifiedAt;
     private String rejectionReason;
     private LocalDateTime createdAt;

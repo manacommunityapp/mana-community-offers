@@ -1,5 +1,8 @@
 package com.manacommunity.offers.service;
 
+import java.util.Set;
+import java.util.Objects;
+import com.manacommunity.offers.entity.OfferClaimEntity;
 import com.manacommunity.offers.domain.enums.ClaimStatus;
 import com.manacommunity.offers.domain.enums.CommissionStatus;
 import com.manacommunity.offers.domain.enums.SettlementStatus;
@@ -28,12 +31,13 @@ public class CommerceAnalyticsService {
     private final CommunityOfferService offerService;
 
     @Transactional(readOnly = true)
-    public CommerceAnalyticsDto getCommunityCommerceAnalytics(String communityId) {
+    public CommerceAnalyticsDto getCommunityCommerceAnalytics(Long communityId) {
         long businesses = businessRepository.count();
-        List<CommunityOfferEntity> activeOffers = offerRepository.findActiveOffersForCommunity(communityId, LocalDate.now());
-        long events = eventRepository.count();
-        long totalClaims = claimRepository.count();
-        long totalRedemptions = claimRepository.findAll().stream()
+        List<CommunityOfferEntity> activeOffers = offerRepository.findActiveOffersForCommunity(String.valueOf(communityId), LocalDate.now());
+        long events = eventRepository.findByCommunityIdOrderByEventDateAsc(communityId).size();
+        List<OfferClaimEntity> claims = claimRepository.findByCommunityId(communityId);
+        long totalClaims = claims.size();
+        long totalRedemptions = claims.stream()
                 .filter(c -> c.getStatus() == ClaimStatus.REDEEMED)
                 .count();
 
@@ -42,21 +46,18 @@ public class CommerceAnalyticsService {
                 .mapToDouble(o -> (o.getRegularPrice() - o.getCommunityPrice()) * (o.getRedeemedCount() != null ? o.getRedeemedCount() : o.getClaimedCount()))
                 .sum();
 
-        List<CommissionRecordEntity> commissions = commissionRepository.findAll();
+        // A payout can cover several communities, so count this community's share of it.
+        List<CommissionRecordEntity> commissions = commissionRepository.findAllById(claims.stream()
+                .map(OfferClaimEntity::getCommissionRecordId).filter(Objects::nonNull).toList());
         double totalCommissions = commissions.stream()
                 .mapToDouble(CommissionRecordEntity::getCommissionAmount)
                 .sum();
-
-        List<SettlementBatchEntity> settlements = settlementRepository.findAll();
-        double settledPayouts = settlements.stream()
-                .filter(s -> s.getStatus() == SettlementStatus.SETTLED)
-                .mapToDouble(SettlementBatchEntity::getNetPayoutAmount)
-                .sum();
-
-        double pendingPayouts = settlements.stream()
-                .filter(s -> s.getStatus() == SettlementStatus.PENDING || s.getStatus() == SettlementStatus.PROCESSING)
-                .mapToDouble(SettlementBatchEntity::getNetPayoutAmount)
-                .sum();
+        Map<String, SettlementStatus> batchStatus = settlementRepository.findAllById(commissions.stream()
+                        .map(CommissionRecordEntity::getSettlementBatchId).filter(Objects::nonNull).distinct().toList())
+                .stream().collect(Collectors.toMap(SettlementBatchEntity::getId, SettlementBatchEntity::getStatus));
+        double settledPayouts = payouts(commissions, batchStatus, Set.of(SettlementStatus.SETTLED));
+        double pendingPayouts = payouts(commissions, batchStatus,
+                Set.of(SettlementStatus.PENDING, SettlementStatus.PROCESSING));
 
         Map<String, Long> categoryDistribution = new HashMap<>();
         Map<String, Long> dealTypeDistribution = new HashMap<>();
@@ -99,5 +100,13 @@ public class CommerceAnalyticsService {
         return offerRepository.findByBusinessId(businessId).stream()
                 .map(o -> offerService.getCampaignAnalytics(o.getId()))
                 .collect(Collectors.toList());
+    }
+
+    private static double payouts(List<CommissionRecordEntity> commissions,
+                                  Map<String, SettlementStatus> batchStatus, Set<SettlementStatus> wanted) {
+        return commissions.stream()
+                .filter(c -> c.getSettlementBatchId() != null && wanted.contains(batchStatus.get(c.getSettlementBatchId())))
+                .mapToDouble(CommissionRecordEntity::getNetMerchantAmount)
+                .sum();
     }
 }

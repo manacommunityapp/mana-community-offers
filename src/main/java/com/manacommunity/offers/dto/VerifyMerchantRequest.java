@@ -19,7 +19,5 @@ public class VerifyMerchantRequest {
 
     private Double commissionRatePct;
 
-    private String adminUserId;
-
     private String rejectionReason;
 }

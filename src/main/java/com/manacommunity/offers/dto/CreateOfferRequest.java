@@ -38,7 +38,8 @@ public class CreateOfferRequest {
     private String termsAndConditions;
     private String eligibilityNote;
 
-    private List<String> targetCommunityIds;
+    /** Left empty for the caller's own community; for a platform admin, for every community. */
+    private List<Long> targetCommunityIds;
     private List<String> targetCommunityNames;
     private Integer estimatedAudience;
 

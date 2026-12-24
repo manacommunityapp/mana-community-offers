@@ -1,5 +1,6 @@
 package com.manacommunity.offers.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.manacommunity.offers.domain.enums.*;
 import com.manacommunity.offers.entity.*;
 import com.manacommunity.offers.repository.*;
@@ -27,6 +28,9 @@ public class CommerceDataInitializer implements CommandLineRunner {
     private final CommunityDemandInterestRepository interestRepository;
     private final MarketEventService marketEventService;
     private final CouponRepository couponRepository;
+
+    @Value("${offers.demo-data.community-id:#{null}}")
+    private Long demoCommunityId;
 
     @Override
     public void run(String... args) {
@@ -109,6 +113,13 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .displayOrder(8)
                 .active(true)
                 .build());
+
+
+        // Sample merchants, deals and demands are added only to the community configured for them.
+        // Their people carry negative ids, which match no real user.
+        if (demoCommunityId == null) {
+            return;
+        }
 
         // 2. Businesses
         BusinessEntity bDental = businessRepository.save(BusinessEntity.builder()
@@ -225,7 +236,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
         // 3. Link businesses to Mana Residency
         communityBusinessRepository.save(CommunityBusinessEntity.builder()
                 .businessId(bDental.getId())
-                .communityId("comm-mana-residency")
+                .communityId(demoCommunityId)
                 .communityName("Mana Residency")
                 .status(BusinessVerificationStatus.COMMUNITY_PARTNER)
                 .build());
@@ -247,7 +258,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .savingsSummary("Save ₹400 (40% OFF)")
                 .termsAndConditions("Valid for one resident per voucher. Prior appointment required. Applicable Monday to Saturday.")
                 .eligibilityNote("Exclusive to Mana Residency & Green Valley residents")
-                .targetCommunityIds("comm-mana-residency,comm-green-valley")
+                .targetCommunityIds(String.valueOf(demoCommunityId))
                 .targetCommunityNames("Mana Residency, Green Valley")
                 .estimatedAudience(2450)
                 .validFrom(LocalDate.now())
@@ -275,7 +286,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .savingsSummary("Save ₹801 (36% OFF)")
                 .termsAndConditions("Appointment mandatory. Valid 30 days from claim.")
                 .eligibilityNote("Exclusive to Mana Residency residents")
-                .targetCommunityIds("comm-mana-residency")
+                .targetCommunityIds(String.valueOf(demoCommunityId))
                 .targetCommunityNames("Mana Residency")
                 .estimatedAudience(1500)
                 .validFrom(LocalDate.now())
@@ -303,7 +314,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .savingsSummary("Save ₹601 (40% OFF)")
                 .termsAndConditions("Valid for both men and women. Walk-in or book online.")
                 .eligibilityNote("Mana Residency Verified Members")
-                .targetCommunityIds("comm-mana-residency")
+                .targetCommunityIds(String.valueOf(demoCommunityId))
                 .targetCommunityNames("Mana Residency")
                 .estimatedAudience(1500)
                 .validFrom(LocalDate.now())
@@ -331,7 +342,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .savingsSummary("Save ₹2,501 (33% OFF)")
                 .termsAndConditions("Valid for new registrations or annual renewals.")
                 .eligibilityNote("Mana Community Residents Only")
-                .targetCommunityIds("comm-mana-residency")
+                .targetCommunityIds(String.valueOf(demoCommunityId))
                 .targetCommunityNames("Mana Residency")
                 .estimatedAudience(1500)
                 .validFrom(LocalDate.now())
@@ -359,7 +370,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .savingsSummary("Save ₹351 (24% OFF)")
                 .termsAndConditions("Free doorstep delivery inside Mana Residency premises every morning.")
                 .eligibilityNote("Exclusive to Mana Residency")
-                .targetCommunityIds("comm-mana-residency")
+                .targetCommunityIds(String.valueOf(demoCommunityId))
                 .targetCommunityNames("Mana Residency")
                 .estimatedAudience(1500)
                 .validFrom(LocalDate.now())
@@ -387,7 +398,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .savingsSummary("Free Service (₹800 Value)")
                 .termsAndConditions("Free with any diagnostic or software tune-up. Doorstep visit included.")
                 .eligibilityNote("Mana Residency Residents")
-                .targetCommunityIds("comm-mana-residency")
+                .targetCommunityIds(String.valueOf(demoCommunityId))
                 .targetCommunityNames("Mana Residency")
                 .estimatedAudience(1500)
                 .validFrom(LocalDate.now())
@@ -402,7 +413,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
 
         // 5. Community Market Day / Shopping Fest
         CommunityMarketEventEntity marketDay = eventRepository.save(CommunityMarketEventEntity.builder()
-                .communityId("comm-mana-residency")
+                .communityId(demoCommunityId)
                 .communityName("Mana Residency")
                 .title("Mana Family Shopping Fest & Market Day")
                 .theme("Local Artisans, Food Carnival & Health Fair")
@@ -518,7 +529,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
 
         // 6. Community Demand Board ("Community Wants")
         CommunityDemandEntity dem1 = demandRepository.save(CommunityDemandEntity.builder()
-                .communityId("comm-mana-residency")
+                .communityId(demoCommunityId)
                 .communityName("Mana Residency")
                 .title("Weekend swimming coaching for kids (Beginner & Intermediate)")
                 .categoryId(catFitness.getId())
@@ -528,19 +539,19 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .preferredTiming("7:00 AM - 9:00 AM")
                 .interestedFamiliesCount(34)
                 .status(DemandStatus.OPEN)
-                .createdByUserId("user-ananya")
+                .createdByUserId(-1L)
                 .createdByName("Ananya Sharma")
                 .build());
 
         interestRepository.save(CommunityDemandInterestEntity.builder()
                 .demandId(dem1.getId())
-                .residentUserId("user-ananya")
+                .residentUserId(-1L)
                 .residentName("Ananya Sharma")
                 .flatNumber("A-302")
                 .build());
 
         CommunityDemandEntity dem2 = demandRepository.save(CommunityDemandEntity.builder()
-                .communityId("comm-mana-residency")
+                .communityId(demoCommunityId)
                 .communityName("Mana Residency")
                 .title("Farm-Fresh Organic Vegetables Sunday Pop-up Stall")
                 .categoryId(catFood.getId())
@@ -550,19 +561,19 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .preferredTiming("7:30 AM - 11:30 AM")
                 .interestedFamiliesCount(86)
                 .status(DemandStatus.OPEN)
-                .createdByUserId("user-rajesh")
+                .createdByUserId(-2L)
                 .createdByName("Rajesh Kumar")
                 .build());
 
         interestRepository.save(CommunityDemandInterestEntity.builder()
                 .demandId(dem2.getId())
-                .residentUserId("user-rajesh")
+                .residentUserId(-2L)
                 .residentName("Rajesh Kumar")
                 .flatNumber("B-501")
                 .build());
 
         CommunityDemandEntity dem3 = demandRepository.save(CommunityDemandEntity.builder()
-                .communityId("comm-mana-residency")
+                .communityId(demoCommunityId)
                 .communityName("Mana Residency")
                 .title("Doorstep Bicycle Repair & Annual Maintenance Camp")
                 .categoryId(catHome.getId())
@@ -572,13 +583,13 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .preferredTiming("Full Day Sunday")
                 .interestedFamiliesCount(28)
                 .status(DemandStatus.OPEN)
-                .createdByUserId("user-vikram")
+                .createdByUserId(-3L)
                 .createdByName("Vikram Mehta")
                 .build());
 
         interestRepository.save(CommunityDemandInterestEntity.builder()
                 .demandId(dem3.getId())
-                .residentUserId("user-vikram")
+                .residentUserId(-3L)
                 .residentName("Vikram Mehta")
                 .flatNumber("C-104")
                 .build());
@@ -588,7 +599,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .code("MANA20")
                 .title("20% Off Welcome Community Voucher")
                 .description("Special 20% discount on any partner store for Mana Residency residents")
-                .communityId("comm-mana-residency")
+                .communityId(demoCommunityId)
                 .discountType(CouponDiscountType.PERCENTAGE)
                 .discountValue(20.0)
                 .minOrderAmount(300.0)
@@ -606,7 +617,7 @@ public class CommerceDataInitializer implements CommandLineRunner {
                 .code("FESTIVE100")
                 .title("Flat ₹100 Off Festive Offer")
                 .description("Flat ₹100 instant discount on orders above ₹500 at verified local merchants")
-                .communityId("comm-mana-residency")
+                .communityId(demoCommunityId)
                 .discountType(CouponDiscountType.FLAT_AMOUNT)
                 .discountValue(100.0)
                 .minOrderAmount(500.0)

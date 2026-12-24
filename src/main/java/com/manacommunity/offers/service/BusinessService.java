@@ -56,7 +56,7 @@ public class BusinessService {
     }
 
     @Transactional
-    public BusinessResponseDto registerBusiness(RegisterBusinessRequest req) {
+    public BusinessResponseDto registerBusiness(Long ownerUserId, RegisterBusinessRequest req) {
         String categoryName = "General";
         if (req.getCategoryId() != null) {
             categoryName = categoryRepository.findById(req.getCategoryId())
@@ -81,7 +81,7 @@ public class BusinessService {
                 .websiteUrl(req.getWebsiteUrl())
                 .googleMapsUrl(req.getGoogleMapsUrl())
                 .distanceKm(req.getDistanceKm() != null ? req.getDistanceKm() : 1.2)
-                .ownerUserId(req.getOwnerUserId())
+                .ownerUserId(ownerUserId)
                 .verificationStatus(BusinessVerificationStatus.PENDING)
                 .build();
 
@@ -108,12 +108,12 @@ public class BusinessService {
         entity.setVerificationStatus(BusinessVerificationStatus.PENDING);
 
         BusinessEntity saved = businessRepository.save(entity);
-        log.info("Submitted KYC for business {}: GSTIN {}", businessId, req.getGstin());
+        log.info("Submitted KYC for business {}", businessId);
         return mapToDto(saved);
     }
 
     @Transactional
-    public BusinessResponseDto verifyMerchant(String businessId, com.manacommunity.offers.dto.VerifyMerchantRequest req) {
+    public BusinessResponseDto verifyMerchant(String businessId, Long adminUserId, com.manacommunity.offers.dto.VerifyMerchantRequest req) {
         BusinessEntity entity = businessRepository.findById(businessId)
                 .orElseThrow(() -> new IllegalArgumentException("Business not found: " + businessId));
 
@@ -124,12 +124,12 @@ public class BusinessService {
         if (req.getCommissionRatePct() != null) {
             entity.setCommissionRatePct(req.getCommissionRatePct());
         }
-        entity.setVerifiedByUserId(req.getAdminUserId() != null ? req.getAdminUserId() : "admin");
+        entity.setVerifiedByUserId(adminUserId);
         entity.setVerifiedAt(LocalDateTime.now());
         entity.setRejectionReason(req.getRejectionReason());
 
         BusinessEntity updated = businessRepository.save(entity);
-        log.info("Merchant {} verification updated to {} by admin {}", businessId, req.getStatus(), req.getAdminUserId());
+        log.info("Merchant {} verification updated to {} by admin {}", businessId, req.getStatus(), adminUserId);
         return mapToDto(updated);
     }
 
@@ -142,7 +142,7 @@ public class BusinessService {
     }
 
     @Transactional
-    public BusinessResponseDto updateVerificationStatus(String businessId, BusinessVerificationStatus status, String adminUserId) {
+    public BusinessResponseDto updateVerificationStatus(String businessId, BusinessVerificationStatus status, Long adminUserId) {
         BusinessEntity entity = businessRepository.findById(businessId)
                 .orElseThrow(() -> new IllegalArgumentException("Business not found: " + businessId));
 
@@ -155,7 +155,7 @@ public class BusinessService {
     }
 
     @Transactional
-    public void linkBusinessToCommunity(String businessId, String communityId, String communityName) {
+    public void linkBusinessToCommunity(String businessId, Long communityId, String communityName) {
         if (communityBusinessRepository.findByBusinessIdAndCommunityId(businessId, communityId).isEmpty()) {
             CommunityBusinessEntity cb = CommunityBusinessEntity.builder()
                     .businessId(businessId)
@@ -207,5 +207,21 @@ public class BusinessService {
                 .rejectionReason(entity.getRejectionReason())
                 .createdAt(entity.getCreatedAt())
                 .build();
+    }
+
+    /** What anyone may see of a merchant: the shop window, without tax, bank and contract details. */
+    public static BusinessResponseDto publicView(BusinessResponseDto business) {
+        business.setOwnerUserId(null);
+        business.setGstin(null);
+        business.setBusinessRegistrationNumber(null);
+        business.setKycDocumentUrl(null);
+        business.setBankAccountNumber(null);
+        business.setBankIfscCode(null);
+        business.setBankAccountHolder(null);
+        business.setBankName(null);
+        business.setCommissionRatePct(null);
+        business.setVerifiedByUserId(null);
+        business.setRejectionReason(null);
+        return business;
     }
 }

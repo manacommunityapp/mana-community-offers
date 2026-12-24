@@ -20,7 +20,7 @@ public class CouponDto {
     private String description;
     private String businessId;
     private String businessName;
-    private String communityId;
+    private Long communityId;
     private CouponDiscountType discountType;
     private Double discountValue;
     private Double minOrderAmount;

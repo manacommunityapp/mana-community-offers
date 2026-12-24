@@ -19,7 +19,7 @@ public class CommissionRecordDto {
     private String offerTitle;
     private String claimId;
     private String redemptionCode;
-    private String residentUserId;
+    private Long residentUserId;
     private Double billAmount;
     private Double discountAmount;
     private Double commissionRatePct;

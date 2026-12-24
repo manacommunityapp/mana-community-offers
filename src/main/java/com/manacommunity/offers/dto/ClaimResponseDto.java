@@ -26,8 +26,8 @@ public class ClaimResponseDto {
     private String businessLogoUrl;
     private String businessAddress;
     private String businessPhone;
-    private String communityId;
-    private String residentUserId;
+    private Long communityId;
+    private Long residentUserId;
     private String residentName;
     private String unitNumber;
     private String redemptionCode; // e.g. "MANA-8F29K"

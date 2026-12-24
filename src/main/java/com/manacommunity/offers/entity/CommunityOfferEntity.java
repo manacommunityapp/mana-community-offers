@@ -74,7 +74,7 @@ public class CommunityOfferEntity {
 
     // Multi-community targeting as comma-separated IDs or JSON
     @Column(columnDefinition = "TEXT")
-    private String targetCommunityIds; // e.g. "comm-mana-residency,comm-green-valley"
+    private String targetCommunityIds; // e.g. "12,48"; null for all communities
 
     @Column(columnDefinition = "TEXT")
     private String targetCommunityNames;
@@ -106,8 +106,7 @@ public class CommunityOfferEntity {
     @Builder.Default
     private OfferStatus status = OfferStatus.DRAFT;
 
-    @Column(length = 100)
-    private String approvedByUserId;
+    private Long approvedByUserId;
 
     private LocalDateTime approvedAt;
 

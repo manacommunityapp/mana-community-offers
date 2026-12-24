@@ -11,11 +11,11 @@ import java.util.Optional;
 @Repository
 public interface CommunityBusinessRepository extends JpaRepository<CommunityBusinessEntity, String> {
 
-    List<CommunityBusinessEntity> findByCommunityId(String communityId);
+    List<CommunityBusinessEntity> findByCommunityId(Long communityId);
 
-    List<CommunityBusinessEntity> findByCommunityIdAndStatus(String communityId, BusinessVerificationStatus status);
+    List<CommunityBusinessEntity> findByCommunityIdAndStatus(Long communityId, BusinessVerificationStatus status);
 
     List<CommunityBusinessEntity> findByBusinessId(String businessId);
 
-    Optional<CommunityBusinessEntity> findByBusinessIdAndCommunityId(String businessId, String communityId);
+    Optional<CommunityBusinessEntity> findByBusinessIdAndCommunityId(String businessId, Long communityId);
 }

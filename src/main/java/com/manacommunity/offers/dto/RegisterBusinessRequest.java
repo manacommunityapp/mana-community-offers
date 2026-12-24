@@ -30,5 +30,5 @@ public class RegisterBusinessRequest {
     private String websiteUrl;
     private String googleMapsUrl;
     private Double distanceKm;
-    private String ownerUserId;
+    private Long ownerUserId;
 }

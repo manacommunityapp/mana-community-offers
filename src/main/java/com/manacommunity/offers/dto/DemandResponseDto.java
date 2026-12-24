@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 public class DemandResponseDto {
 
     private String id;
-    private String communityId;
+    private Long communityId;
     private String communityName;
     private String title;
     private String categoryId;

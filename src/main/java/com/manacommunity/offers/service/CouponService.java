@@ -28,7 +28,7 @@ public class CouponService {
     private final BusinessRepository businessRepository;
 
     @Transactional
-    public CouponDto createCoupon(CreateCouponRequest req) {
+    public CouponDto createCoupon(Long createdByUserId, Long communityId, CreateCouponRequest req) {
         String bizName = null;
         if (req.getBusinessId() != null && !req.getBusinessId().isBlank()) {
             bizName = businessRepository.findById(req.getBusinessId())
@@ -42,7 +42,7 @@ public class CouponService {
                 .description(req.getDescription())
                 .businessId(req.getBusinessId())
                 .businessName(bizName)
-                .communityId(req.getCommunityId() != null ? req.getCommunityId() : "comm-mana-residency")
+                .communityId(communityId)
                 .discountType(req.getDiscountType())
                 .discountValue(req.getDiscountValue())
                 .minOrderAmount(req.getMinOrderAmount())
@@ -54,7 +54,7 @@ public class CouponService {
                 .totalUsedCount(0)
                 .status(CouponStatus.ACTIVE)
                 .active(true)
-                .createdByUserId(req.getCreatedByUserId())
+                .createdByUserId(createdByUserId)
                 .build();
 
         CouponEntity saved = couponRepository.save(coupon);
@@ -63,22 +63,28 @@ public class CouponService {
     }
 
     @Transactional(readOnly = true)
-    public List<CouponDto> getActiveCoupons(String businessId) {
+    public List<CouponDto> getActiveCoupons(String businessId, Long communityId) {
         if (businessId != null && !businessId.isBlank()) {
             return couponRepository.findByBusinessIdAndActiveTrue(businessId).stream()
+                    .filter(c -> isFor(c, communityId))
                     .map(this::mapToDto)
                     .collect(Collectors.toList());
         }
         return couponRepository.findByActiveTrueOrderByCreatedAtDesc().stream()
-                .filter(c -> c.getStatus() == CouponStatus.ACTIVE)
+                .filter(c -> c.getStatus() == CouponStatus.ACTIVE && isFor(c, communityId))
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
+    private static boolean isFor(CouponEntity coupon, Long communityId) {
+        return coupon.getCommunityId() == null || coupon.getCommunityId().equals(communityId);
+    }
+
     @Transactional(readOnly = true)
-    public CouponValidationResponse validateCoupon(ValidateCouponRequest req) {
+    public CouponValidationResponse validateCoupon(Long residentUserId, Long communityId, ValidateCouponRequest req) {
         String cleanCode = req.getCode().trim().toUpperCase();
         CouponEntity coupon = couponRepository.findByCodeIgnoreCaseAndActiveTrue(cleanCode)
+                .filter(c -> isFor(c, communityId))
                 .orElse(null);
 
         if (coupon == null) {
@@ -127,8 +133,8 @@ public class CouponService {
         }
 
         // Per-user limit
-        if (req.getResidentUserId() != null && coupon.getUsageLimitPerUser() != null) {
-            long usedByUser = usageRepository.countByCouponIdAndResidentUserId(coupon.getId(), req.getResidentUserId());
+        if (coupon.getUsageLimitPerUser() != null) {
+            long usedByUser = usageRepository.countByCouponIdAndResidentUserId(coupon.getId(), residentUserId);
             if (usedByUser >= coupon.getUsageLimitPerUser()) {
                 return CouponValidationResponse.builder()
                         .valid(false)
@@ -186,8 +192,8 @@ public class CouponService {
     }
 
     @Transactional
-    public CouponValidationResponse applyCoupon(ValidateCouponRequest req) {
-        CouponValidationResponse val = validateCoupon(req);
+    public CouponValidationResponse applyCoupon(Long residentUserId, Long communityId, ValidateCouponRequest req) {
+        CouponValidationResponse val = validateCoupon(residentUserId, communityId, req);
         if (!val.isValid()) {
             throw new IllegalStateException(val.getMessage());
         }
@@ -199,7 +205,7 @@ public class CouponService {
         CouponUsageEntity usage = CouponUsageEntity.builder()
                 .couponId(coupon.getId())
                 .couponCode(coupon.getCode())
-                .residentUserId(req.getResidentUserId())
+                .residentUserId(residentUserId)
                 .businessId(req.getBusinessId() != null ? req.getBusinessId() : coupon.getBusinessId())
                 .claimId(req.getClaimId())
                 .orderAmount(req.getOrderAmount())
@@ -214,7 +220,7 @@ public class CouponService {
         }
         couponRepository.save(coupon);
 
-        log.info("Applied coupon {} for resident {}, saved ₹{}", coupon.getCode(), req.getResidentUserId(), val.getCalculatedDiscount());
+        log.info("Applied coupon {} for resident {}, saved ₹{}", coupon.getCode(), residentUserId, val.getCalculatedDiscount());
         return val;
     }
 

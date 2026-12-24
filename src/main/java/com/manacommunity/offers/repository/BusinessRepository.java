@@ -18,7 +18,7 @@ public interface BusinessRepository extends JpaRepository<BusinessEntity, String
 
     List<BusinessEntity> findByVerificationStatus(BusinessVerificationStatus status);
 
-    List<BusinessEntity> findByOwnerUserId(String ownerUserId);
+    List<BusinessEntity> findByOwnerUserId(Long ownerUserId);
 
     @Query("SELECT b FROM BusinessEntity b WHERE b.active = true AND " +
            "(LOWER(b.name) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
