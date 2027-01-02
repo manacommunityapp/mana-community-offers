@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/offers/demands")
+@RequestMapping({"/api/offers/demands", "/api/offers/demand"})
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
 public class CommunityDemandController {

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/offers/deals")
+@RequestMapping({"/api/offers/deals", "/api/offers"})
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
 public class CommunityOfferController {
@@ -72,12 +72,29 @@ public class CommunityOfferController {
         return ResponseEntity.status(HttpStatus.CREATED).body(offerService.claimOffer(Resident.of(principal), req));
     }
 
+    @PostMapping("/{offerId}/claim")
+    public ResponseEntity<ClaimResponseDto> claimOfferByPath(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String offerId) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(offerService.claimOffer(Resident.of(principal), ClaimOfferRequest.builder().offerId(offerId).build()));
+    }
+
     @PostMapping("/redeem")
     public ResponseEntity<ClaimResponseDto> redeemOffer(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestBody RedeemOfferRequest req) {
         assertMayRedeem(principal, offerService.redemptionCodeOf(req));
         return ResponseEntity.ok(offerService.redeemOffer(req));
+    }
+
+    @PostMapping("/claims/{claimId}/redeem")
+    public ResponseEntity<ClaimResponseDto> redeemOfferByClaimId(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String claimId,
+            @RequestBody(required = false) RedeemOfferRequest req) {
+        assertMayRedeem(principal, offerService.findRedemptionCodeByClaimId(claimId));
+        return ResponseEntity.ok(offerService.redeemOfferByClaimId(claimId, req));
     }
 
     @PostMapping("/qr/verify")

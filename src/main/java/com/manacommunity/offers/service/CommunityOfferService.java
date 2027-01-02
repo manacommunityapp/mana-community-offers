@@ -370,6 +370,30 @@ public class CommunityOfferService {
     }
 
     @Transactional(readOnly = true)
+    public String findRedemptionCodeByClaimId(String claimId) {
+        return claimRepository.findById(claimId)
+                .map(OfferClaimEntity::getRedemptionCode)
+                .orElseThrow(() -> new IllegalArgumentException("Claim not found: " + claimId));
+    }
+
+    @Transactional
+    public ClaimResponseDto redeemOfferByClaimId(String claimId, RedeemOfferRequest req) {
+        String code = (req != null && req.getRedemptionCode() != null && !req.getRedemptionCode().isBlank())
+                ? req.getRedemptionCode()
+                : findRedemptionCodeByClaimId(claimId);
+        RedeemOfferRequest effective = RedeemOfferRequest.builder()
+                .redemptionCode(code)
+                .qrPayload(req != null ? req.getQrPayload() : null)
+                .counterPin(req != null ? req.getCounterPin() : null)
+                .businessId(req != null ? req.getBusinessId() : null)
+                .billAmount(req != null ? req.getBillAmount() : null)
+                .staffName(req != null ? req.getStaffName() : null)
+                .notes(req != null ? req.getNotes() : null)
+                .build();
+        return redeemOffer(effective);
+    }
+
+    @Transactional(readOnly = true)
     public List<ClaimResponseDto> getResidentClaims(Long residentUserId) {
         return claimRepository.findByResidentUserIdOrderByClaimedAtDesc(residentUserId).stream()
                 .map(c -> {
